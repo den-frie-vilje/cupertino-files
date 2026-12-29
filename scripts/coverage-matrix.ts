@@ -189,8 +189,9 @@ export const CAPABILITIES: Capability[] = [
     status: "read+write",
     probe: () => true,
     note:
-      "empties a real document rather than synthesising one: every identity, style and master " +
-      "stays as an Apple app wrote it. There is no from-nothing constructor — that graph could " +
+      "empties a real document rather than synthesising one: every style and master stays as " +
+      "an Apple app wrote it, and the document is given an identity of its own (see the " +
+      "identity row). There is no from-nothing constructor — that graph could " +
       "be written but not checked, and unverifiable inventions are the one thing this project " +
       "refuses to ship",
   },
@@ -2323,7 +2324,7 @@ export const CAPABILITIES: Capability[] = [
     apps: ["keynote"],
     status: "read+write",
     probe: (c) => safe(() => c.keynote?.slides().some((s) => s.transition()?.enabled) ?? false),
-    note: "named effects were blocked on evidence — every corpus slide says effect \"none\" — until the e2e suite began manufacturing it: Keynote applies a real dissolve and the library reads it back, and Keynote reads back a duration and effect the library wrote (both confirmed 2026-08-03, 17 of 17); written effects copy a string measured from the app that run, never a guess",
+    note: "every corpus slide says effect \"none\"; the e2e suite has Keynote apply a real dissolve that the library reads back, and Keynote reads back a duration and effect the library wrote. Effects are written by name or identifier from Keynote's dictionary table (see the vocabulary row)",
     manualProof: {
       claim: "Keynote honours automatic advance written into the transition attributes.",
       why:
