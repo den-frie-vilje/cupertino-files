@@ -9,9 +9,10 @@ in commit messages and pull requests.
 
 Keynote's transition vocabulary, the identity a new document carries, and
 a refusal that keeps a Numbers chart honest. The measurements behind the
-first two were made by iwork-rs against Keynote 15.3.1 and Pages, and are
-read here from the same sources; none has yet been confirmed on this
-library's output in an app.
+first two were made by iwork-rs against Keynote 15.3.1 and Pages. Keynote
+for iOS names the 44 effects as written and plays the four orthogonal
+directions, and Pages, Numbers and Keynote for iOS open documents
+carrying the new identity.
 
 ### Added
 

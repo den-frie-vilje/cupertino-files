@@ -253,6 +253,12 @@ export const CAPABILITIES: Capability[] = [
         "versionUUID and revision move. Alternatively `plutil -p Metadata/Properties.plist` before " +
         "and after a save in the app.",
       e2e: true,
+      settled:
+        "**Opened clean in all three apps on iOS.** Pages opened a blank() document and one " +
+        "emptied from a template, Numbers and Keynote a blank() each, all carrying the minted " +
+        "identity, with no repair or damage message; the checker: \"1 and 2 are good\", \"3 pass\", " +
+        "\"4 pass\". What the apps do to the identity on their own save is the e2e test's half and " +
+        "has not run.",
       risk: "low",
     },
   },
@@ -2364,6 +2370,12 @@ export const CAPABILITIES: Capability[] = [
         "parameters, and `npm run harvest:transitions -- --check` compares the table with the " +
         "installed Keynote's dictionary.",
       e2e: true,
+      settled:
+        "**Confirmed in Keynote for iOS.** K18 on the current-format base: the inspector named " +
+        "the effects as the slides' titles do (\"5 pass\"). K19: the four pushes ran in the four " +
+        "directions the titles name (\"6 pass\"), so codes 11 to 14 are honoured on this library's " +
+        "bytes. Still unmeasured here: the diagonal codes 21 to 24, and which custom_* parameters " +
+        "each effect carries after Keynote's save, which the e2e test prints.",
       risk: "medium",
     },
   },
