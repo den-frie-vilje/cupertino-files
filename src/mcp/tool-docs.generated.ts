@@ -46,6 +46,7 @@ export const AGENT_SURFACE: readonly { api: string; tool: string | null }[] = [
   { api: "IWorkDocument.images", tool: null },
   { api: "IWorkDocument.object", tool: null },
   { api: "IWorkDocument.open", tool: null },
+  { api: "IWorkDocument.reidentify", tool: null },
   { api: "IWorkDocument.save", tool: null },
   { api: "IWorkDocument.stats", tool: null },
   { api: "IWorkDocument.stylesheets", tool: null },

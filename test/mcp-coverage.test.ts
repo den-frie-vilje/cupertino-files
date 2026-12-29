@@ -69,6 +69,7 @@ const NOT_EXPOSED: ReadonlyMap<string, string> = new Map([
   ["IWorkDocument.open", PLUMBING],
   ["IWorkDocument.save", PLUMBING],
   ["IWorkDocument.compact", PLUMBING],
+  ["IWorkDocument.reidentify", PLUMBING],
   ["PagesDocument.load", PLUMBING],
   ["PagesDocument.blankFrom", PLUMBING],
   ["NumbersDocument.load", PLUMBING],
