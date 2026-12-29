@@ -110,6 +110,12 @@ const CLAIMS: Claim[] = [
     expected: (m) => [m.functions],
   },
   {
+    file: "docs/guide/documents.md",
+    about: "the number of functions the guide says are supported by name",
+    stem: /(\d+) functions are supported by name/,
+    expected: (m) => [m.functions],
+  },
+  {
     file: "skills/cupertino-files/SKILL.md",
     about: "the number of named function ids",
     stem: /(\d+) ids are named, read from/,
