@@ -61,6 +61,12 @@ Notes:
   `fileFormatVersion` (for example `"14.1.1"`), `documentUUID`, `versionUUID`,
   `revision`, `isMultiPage`, `stableDocumentUUID`, `shareUUID`.
 - `Metadata/DocumentIdentifier`—bare UUID text (equals `documentUUID`).
+  A document names itself four ways, and a copy keeps one: Save As mints
+  `documentUUID`, `shareUUID` (equal to it in all 80 fixtures),
+  `privateUUID` and `versionUUID`, moves `revision`
+  (`<generation>::<versionUUID>`) and keeps `stableDocumentUUID`, the
+  lineage. The key set varies by era, from six keys to ten, so a writer
+  changes the keys a file has and adds none (`reidentify`).
 - `Metadata/BuildVersionHistory.plist`—XML plist array of build strings,
   for example `Template: Blank (2014-07-09 11:15)`, `M5.5.3-2152-2`.
 - `Data/`—media referenced by the document (images etc.), addressed by a
@@ -2134,6 +2140,16 @@ column chart reports its category axis line on with no vertical gridlines,
 and its value axis line off with horizontal gridlines on—which is exactly
 how such a chart is drawn.
 
+#### A Numbers chart follows a table
+
+In Numbers the grid is a cache. `ChartArchive.mediator` (8) references a
+`TN.ChartMediatorArchive` (12006) holding one `TSCE.FormulaArchive` per
+series and per label, each a reference into a table wrapped in function
+175, which the registry does not name; Numbers recomputes the grid from
+them on open. Pages and Keynote charts have no mediator and the grid is
+the data. The library reads the binding (`isBound`, `mediator()`) and
+refuses grid edits on a bound chart; it does not author one.
+
 ### 14.11 Calc-engine formula owners: naming a cross-table reference
 
 The calc engine does not address tables by object id. Every table gets an
@@ -2208,6 +2224,11 @@ writing and chart appearance all used to be here.
   as every app-written deck keeps them); a Move action is authored and
   Keynote plays it, and the other actions are read and not authored. The
   app writes a text placeholder's dissolve as `apple:dissolve character`.
+- **Binding a chart to a table.** A Numbers chart's mediator is read and
+  its grid protected (§14.10); writing one needs the calc-engine owner and
+  tracker registrations, and a recalculation in Numbers to prove it.
+- **Transition parameters.** Effects and directions are written; the
+  `custom_*` parameters each effect carries are read and not yet written.
 - Creating documents **from nothing at all**. `blank()` instantiates an
   embedded, Apple-authored donor and `blankFrom()` empties any document
   you have—both the practical route the apps themselves take.
@@ -2236,6 +2257,9 @@ writing and chart appearance all used to be here.
   current shared proto dumps.
 - `6over3/WorkKit` (2026)—live `TSPRegistry` dump confirming the current
   type tables, including Pages.
+- `zebra-pig/iwork-rs` (2026, MIT)—Rust reader and writer for all three
+  apps; source of the transition effect table and direction codes, the
+  Save As identity measurement, and the chart mediator's shape.
 - Schema files under `proto/`, extraction notes and line-cited invariants
   under `research/`, real-world fixtures with licence attribution under
   `fixtures/`.

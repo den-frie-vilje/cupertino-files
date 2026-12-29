@@ -324,10 +324,14 @@ message AnimationAttributesArchive {
   `animation_type = "Transition"`, `effect = "none"`, `duration = 1`,
   `delay = 0` or `0.5`, `is_automatic = false` **[verified across 6 files,
   ~60 slides]**. Named effects put Keynote's internal effect identifier in
-  `effect` (string, e.g. the Magic Move / Dissolve identifiers; the
-  `custom_magic_move_fade_unmatched_objects`/`custom_twist`/`custom_mosaic_*`
-  fields exist for specific effects). No fixture with a non-"none" effect was
-  available; treat the string as opaque and map `"none"` → no transition.
+  `effect`. The 44 identifiers and the names the inspector shows for them
+  are in Keynote's scripting dictionary (the `transition effects`
+  enumeration, each enumerator's `cocoa string-value`), carried in
+  `src/keynote/transition-effects.generated.ts`; Keynote for iOS names all
+  44 back as written. `direction` is absent for an effect's default, 11 to
+  14 for the orthogonal directions (played as written) and 21 to 24 for
+  the diagonals. The `custom_*` fields 9 to 20 belong to specific effects
+  and are read, not yet written.
 - Theme/style defaults: `KN.SlideStylePropertiesArchive`
   (`KNArchives.proto:472-480`) can also carry a
   `transition = 2` (`TransitionAttributesArchive`) plus `bool transition_null = 3`
