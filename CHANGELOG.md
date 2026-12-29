@@ -7,6 +7,45 @@ in commit messages and pull requests.
 
 ## Unreleased
 
+Keynote's transition vocabulary, the identity a new document carries, and
+a refusal that keeps a Numbers chart honest. The measurements behind the
+first two were made by iwork-rs against Keynote 15.3.1 and Pages. Keynote
+for iOS names the 44 effects as written and plays the four orthogonal
+directions, and Pages, Numbers and Keynote for iOS open documents
+carrying the new identity.
+
+### Added
+
+- `TRANSITION_EFFECTS`, the 44 transition effects of Keynote's scripting
+  dictionary with the string each one is stored as, and
+  `transitionEffectName` and `transitionEffectIdentifier` to move between
+  them. `slide.setTransition({ effect })` takes the inspector's name
+  ("dissolve", "fade through color") or the identifier, and a slide's
+  `transition()` reports `effectName`, `directionName` and the effect's
+  own `parameters` (bounce, twist, Magic Move's acceleration and text
+  delivery, radial wipe's angle and blur). `TransitionDirection` names
+  the direction codes. `npm run harvest:transitions` regenerates the table
+  from an installed Keynote.
+- `doc.reidentify()` gives a document the identity Save As would:
+  new `documentUUID`, `shareUUID`, `privateUUID` and `versionUUID`, the
+  `revision` moved with the version, `stableDocumentUUID` kept and
+  `Metadata/DocumentIdentifier` rewritten. `blank()` and `blankFrom()`
+  call it, so documents made from one template or donor no longer share
+  an identity.
+- `chart.isBound` and `chart.mediator()` report whether a Numbers chart
+  follows a table through its mediator.
+
+### Changed
+
+- `setTransition` refuses an effect that is neither a dictionary name nor
+  a dictionary identifier, instead of writing a string Keynote would play
+  as nothing.
+- Data edits on a chart bound to a table (`setValue`, `setSeriesValues`,
+  `setData`, `addSeries`, `removeSeries`, `addCategory`, `removeCategory`,
+  `setRowName`, `setColumnName`) are refused with the reason: the grid
+  there is a cache Numbers recomputes from the table on open, so the edit
+  would not survive. Edit the table's cells instead.
+
 ## 0.7.0 — 2026-11-22
 
 Numbers gains the whole filter menu and per-group summaries, Keynote the

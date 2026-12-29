@@ -141,6 +141,8 @@ export const TransitionAttributes = {
   CUSTOM_TEXT_DELIVERY_TYPE: 16,
   CUSTOM_MOTION_BLUR: 17,
   CUSTOM_TRAVEL_DISTANCE: 18,
+  CUSTOM_ANGLE: 19,
+  CUSTOM_BLUR_AMOUNT: 20,
 } as const;
 
 /** KN.AnimationAttributesArchive — the actual transition parameters. */

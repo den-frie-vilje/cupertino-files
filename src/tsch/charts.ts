@@ -36,6 +36,7 @@ import {
   type AxisKind,
 } from "./appearance.ts";
 import type { Fill } from "../tsd/style.ts";
+import { refId } from "../tsp/schema.ts";
 
 export const TSCH_TYPE = {
   CHART_DRAWABLE: 5021,
@@ -56,6 +57,8 @@ const Chart = {
   SERIES_DIRECTION: 5,
   CONTAINS_DEFAULT_DATA: 6,
   GRID: 7,
+  /** TN.ChartMediatorArchive: Numbers only, the formulas the chart follows. */
+  MEDIATOR: 8,
   LEGEND_STYLE: 11,
   VALUE_AXIS_STYLES: 13,
   CATEGORY_AXIS_STYLES: 15,
@@ -418,7 +421,45 @@ export class ChartModel {
 
   // ------------------------------------------------------------- data editing
 
+  /**
+   * The `TN.ChartMediatorArchive` a Numbers chart follows, or undefined.
+   *
+   * A chart carries its data twice in Numbers: the grid it draws, and a
+   * mediator holding one calc-engine formula per series and per label that
+   * points back into a table. The grid is then a cache of what those
+   * formulas last evaluated to; Numbers recomputes it from the table on
+   * open. Pages and Keynote charts have no mediator, and the grid is the
+   * data itself. Every mediator formula is one reference wrapped in the
+   * unnamed function 175 (`tika-testNumbers2013.numbers`, and iwork-rs
+   * across 65 bundled-template mediators).
+   */
+  mediator(): IwaObject | undefined {
+    const chart = this.chart();
+    if (!chart) return undefined;
+    const id = refId(chart, Chart.MEDIATOR);
+    return id === undefined ? undefined : this.store.object(id);
+  }
+
+  /** True when the chart follows a table through a mediator (Numbers only). */
+  get isBound(): boolean {
+    return this.chart()?.has(Chart.MEDIATOR) ?? false;
+  }
+
+  /**
+   * The grid, for editing. Refused on a bound chart: the grid there is a
+   * cache of the mediator's formulas, and a value written into it
+   * disagrees with the table the chart follows the moment Numbers
+   * recalculates, which it does on open. Edit the table the chart points
+   * at instead; authoring or rebinding a mediator is not yet supported
+   * (docs/BLOCKERS.md).
+   */
   private requireGrid(): RawMessage {
+    if (this.isBound) {
+      throw new RangeError(
+        `chart ${this.id} follows a table through a TN.ChartMediatorArchive; ` +
+          `its grid is a cache Numbers recomputes on open, so edit the table's cells instead`,
+      );
+    }
     const grid = this.grid();
     if (!grid) throw new RangeError(`chart ${this.id} has no data grid`);
     return grid;

@@ -735,7 +735,8 @@ chart.columnNames();              // category names
 chart.data();                     // [row][column] of { type: "number" | "date" | ... }
 chart.series();                   // [{ name, values }]
 
-chart.setValue(0, 2, { type: "number", value: 99 });
+chart.isBound;                    // Numbers: the chart follows a table through a mediator
+chart.setValue(0, 2, { type: "number", value: 99 });   // refused on a bound chart: edit the table instead
 chart.setSeriesValues(1, values);      // must match the category count
 chart.setRowName(0, "North");
 chart.setColumnName(3, "Q3");
@@ -940,17 +941,23 @@ slide.body;   slide.body = "First\nSecond";
 slide.placeholders();        // [{ role, id, kind, storage, text }]
 slide.placeholder("body");   // the TextStorage, editable like any other
 slide.notes = "Remember to mention the caveat.";
-slide.transition();  slide.setTransition({ effect: "apple:ca-push", duration: 1.5, direction: 14 });
+slide.transition();  // { effect, effectName, duration, delay, direction, directionName, automatic, parameters }
+slide.setTransition({ effect: "dissolve", duration: 1.5 });                   // by the inspector's name…
+slide.setTransition({ effect: "apple:push", direction: TransitionDirection.BOTTOM_TO_TOP }); // …or by identifier
 slide.background();  slide.setBackground({ kind: "color", color: hexColor("#1a3a2a") }); // a style of the slide's own, under the layout's
 slide.addBuild({ drawableId, effect: "apple:dissolve", duration: 1 });  // an all-at-once build, played on click
 slide.addBuild({ drawableId, effect: "apple:dissolve", delivery: "byParagraph" }); // one stage per paragraph
 slide.addBuild({ drawableId, effect: "apple:action-motion-path", move: { dx: 200, dy: 0 } }); // a Move action, 200 points right
 slide.setBuildOrder(slide.builds().map((b) => b.id).reverse());  // the Build Order panel's drag
-// Effect ids are the app's own, measured from real decks: the
-// CoreAnimation family ("apple:ca-push", with `direction`) and the
-// bespoke family ("com.apple.iWork.Keynote.BLTFadeThruColor"). The id
-// is written verbatim—an invented one is discarded by Keynote, so
-// read a deck that uses the effect you want and reuse its id.
+// Effects come from Keynote's own scripting dictionary: TRANSITION_EFFECTS
+// pairs the 44 inspector names ("dissolve", "magic move", "fade through
+// color") with the strings the file carries ("apple:dissolve",
+// "apple:magic-move-implied-motion-path", "com.apple.iWork.Keynote.
+// BLTFadeThruColor"); setTransition takes either and refuses anything
+// else, since an invented id plays as nothing. Direction codes are
+// TransitionDirection (11 to 14 orthogonal, 21 to 24 diagonal, 0 the
+// effect's default). The effect's own parameters (bounce, twist, Magic
+// Move's text delivery…) are read back in `parameters`, not yet written.
 ```
 
 Placeholders are the theme's boxes for you to fill. Setting one only works
@@ -1140,7 +1147,10 @@ throw, naming the object and field, rather than produce the file.
    use `NumbersDocument.blank()` (or `PagesDocument`/`KeynoteDocument`)—an
    embedded, Apple-authored donor, A4 or 16:9, app-confirmed—or
    `blankFrom(template)` to empty a document you already have, keeping
-   its design. The `create_document` MCP tool is the same thing by path.
+   its design. Both give the result an identity of its own, as Save As
+   does (`doc.reidentify()` on any document does the same), so two
+   documents from one template are two documents to the apps. The
+   `create_document` MCP tool is the same thing by path.
 2. Make all edits through the API, not by writing raw protobuf fields,
    unless the task is explicitly about the wire format—the API maintains
    attribute-table indexes, object references, and package metadata that

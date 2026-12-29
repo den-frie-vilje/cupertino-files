@@ -150,6 +150,16 @@ export class IWorkContainer {
   ): Uint8Array {
     const remaining = new Map(replacements);
     const kept = this.outer.filter((e) => e.isDirectory || !removals.has(e.name.slice(this.prefix.length)));
+    // An addition that names an existing non-IWA entry replaces it in place,
+    // so Metadata/Properties.plist keeps its position when re-identified.
+    const pendingAdditions = new Map(additions);
+    const inPlace = (e: OuterEntry): Uint8Array | undefined => {
+      if (e.isDirectory || e.name.endsWith(".iwa")) return undefined;
+      const rel = e.name.slice(this.prefix.length);
+      const data = pendingAdditions.get(rel);
+      if (data !== undefined) pendingAdditions.delete(rel);
+      return data;
+    };
 
     if (this.indexZipEntry !== undefined) {
       const innerEntries: ZipWriteEntry[] = [];
@@ -182,13 +192,13 @@ export class IWorkContainer {
       const newIndexZip = buildZip(innerEntries);
       const outerEntries: ZipWriteEntry[] = kept.map((e) => ({
         name: e.name,
-        data: e.name === this.indexZipEntry ? newIndexZip : e.data,
+        data: e.name === this.indexZipEntry ? newIndexZip : (inPlace(e) ?? e.data),
         dosTime: e.dosTime,
         dosDate: e.dosDate,
         zip64Local: e.zip64Local,
         localRank: e.localRank,
       }));
-      for (const [name, data] of additions) {
+      for (const [name, data] of pendingAdditions) {
         outerEntries.push({ name: this.prefix + name, data });
       }
       return buildZip(outerEntries);
@@ -208,7 +218,7 @@ export class IWorkContainer {
       }
       const rel = e.name.slice(this.prefix.length);
       const canonical = rel.endsWith(".iwa") ? canonicalIwaName(rel) : undefined;
-      const replacement = canonical !== undefined ? remaining.get(canonical) : undefined;
+      const replacement = canonical !== undefined ? remaining.get(canonical) : inPlace(e);
       if (canonical !== undefined) remaining.delete(canonical);
       outerEntries.push({
         name: e.name,
@@ -222,7 +232,7 @@ export class IWorkContainer {
     for (const [canonical, data] of remaining) {
       outerEntries.push({ name: this.prefix + canonical, data });
     }
-    for (const [name, data] of additions) {
+    for (const [name, data] of pendingAdditions) {
       outerEntries.push({ name: this.prefix + name, data, zip64Local: wantsZip64Local(name) });
     }
     return buildZip(outerEntries);

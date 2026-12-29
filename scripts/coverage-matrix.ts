@@ -230,6 +230,40 @@ export const CAPABILITIES: Capability[] = [
   },
   {
     group: "Container",
+    name: "Document identity (reidentify, blankFrom, blank)",
+    apps: "all",
+    status: "read+write",
+    probe: () => true,
+    note:
+      "Metadata/Properties.plist names a document four ways and a copy keeps one. reidentify() " +
+      "does what the apps' Save As does, measured by iwork-rs on Pages and confirmed by resaving " +
+      "in all three apps: new documentUUID (shareUUID equal, as in every fixture), new privateUUID " +
+      "and versionUUID with revision carrying it, stableDocumentUUID kept, DocumentIdentifier " +
+      "rewritten; only keys the file has are written, since the key set varies by era across the " +
+      "80 fixtures, and the revision generation is kept (a 2018 deck carries 463). blankFrom and " +
+      "blank() call it, so documents stamped from one template no longer share its identity",
+    manualProof: {
+      claim: "An app saving a document this library re-identified keeps the four identities and moves only the version.",
+      why:
+        "A byte copy gets re-identified by the app on open; one we re-identified should not. Whether " +
+        "the app treats our identity as settled is visible only in what its own save leaves alone.",
+      how:
+        "`npm run test:e2e` (the \"document identity\" test): Pages saves a blankFrom document, and " +
+        "documentUUID, shareUUID, privateUUID and stableDocumentUUID must be unchanged while " +
+        "versionUUID and revision move. Alternatively `plutil -p Metadata/Properties.plist` before " +
+        "and after a save in the app.",
+      e2e: true,
+      settled:
+        "**Opened clean in all three apps on iOS.** Pages opened a blank() document and one " +
+        "emptied from a template, Numbers and Keynote a blank() each, all carrying the minted " +
+        "identity, with no repair or damage message; the checker: \"1 and 2 are good\", \"3 pass\", " +
+        "\"4 pass\". What the apps do to the identity on their own save is the e2e test's half and " +
+        "has not run.",
+      risk: "low",
+    },
+  },
+  {
+    group: "Container",
     name: "Export to Markdown, CSV and plain text",
     apps: "all",
     status: "read+write",
@@ -1605,6 +1639,20 @@ export const CAPABILITIES: Capability[] = [
   },
   {
     group: "Numbers & tables",
+    name: "Charts bound to a table (TN.ChartMediatorArchive)",
+    apps: ["numbers"],
+    status: "read",
+    probe: (c) => safe(() => c.doc.charts().some((chart) => chart.isBound)),
+    note:
+      "a Numbers chart carries its data twice: the grid it draws and a mediator holding one " +
+      "calc-engine formula per series and label, each a reference wrapped in the unnamed function " +
+      "175, pointing into a table; the grid is a cache Numbers recomputes on open. isBound and " +
+      "mediator() read it, and every grid edit on a bound chart is refused with the reason, since a " +
+      "value written there vanishes at the next recalculation. Authoring a mediator (owner_kind 2, " +
+      "entity id and owner uid the same bytes reversed, iwork-rs FORMAT.md §10) is the open half",
+  },
+  {
+    group: "Numbers & tables",
     name: "Add and remove tables on a sheet",
     apps: ["numbers"],
     status: "read+write",
@@ -2291,6 +2339,44 @@ export const CAPABILITIES: Capability[] = [
         "the current-format base, which also proves the animationAttributes chain accepts our " +
         "writes — the prerequisite for named effects, which stay blocked on measuring a real effect " +
         "string (the corpus knows only \"none\"; the animated.key ask in docs/BLOCKERS.md settles it).",
+    },
+  },
+  {
+    group: "Keynote",
+    name: "Transitions: effect names, direction codes, effect parameters",
+    apps: ["keynote"],
+    status: "read+write",
+    probe: (c) =>
+      safe(() => c.keynote?.slides().some((s) => (s.transition()?.effect ?? "none") !== "none") ?? false),
+    note:
+      "the 44 effect names paired with their wire identifiers come from Keynote's scripting " +
+      "dictionary (`transition effects`, each enumerator's cocoa string-value), harvested by " +
+      "iwork-rs from 15.3.1 and regenerable with `npm run harvest:transitions`; setTransition " +
+      "takes a name or an identifier and refuses a stranger. The direction codes (11 to 14, 21 " +
+      "to 24) were read from decks Keynote saved after importing PowerPoint transitions, and the " +
+      "custom_* block fields 9 to 20 are read as the file carries them; which effect writes which " +
+      "parameter is measured by iwork-rs and not yet pinned by a fixture here",
+    manualProof: {
+      claim: "Keynote names each of the 44 effects back as the table says, plays a written direction, and the saved deck carries each effect's own parameters.",
+      why:
+        "The corpus has no transition but \"none\". The pairing is the dictionary's, the direction " +
+        "codes and the parameter sets are measurements from another project's fixtures; only " +
+        "Keynote can confirm them against this library's bytes.",
+      how:
+        "`npm run keynote:docs -- <dir>`, open K18: every slide's title names the effect Animate ▸ " +
+        "Transition should show; a mismatch or None is the finding. Open K19 and play it: the four " +
+        "pushes should run in the four directions the titles name; all the same way means the " +
+        "codes were ignored. `npm run test:e2e` runs the 44 by script, prints each saved effect's " +
+        "parameters, and `npm run harvest:transitions -- --check` compares the table with the " +
+        "installed Keynote's dictionary.",
+      e2e: true,
+      settled:
+        "**Confirmed in Keynote for iOS.** K18 on the current-format base: the inspector named " +
+        "the effects as the slides' titles do (\"5 pass\"). K19: the four pushes ran in the four " +
+        "directions the titles name (\"6 pass\"), so codes 11 to 14 are honoured on this library's " +
+        "bytes. Still unmeasured here: the diagonal codes 21 to 24, and which custom_* parameters " +
+        "each effect carries after Keynote's save, which the e2e test prints.",
+      risk: "medium",
     },
   },
   {

@@ -53,6 +53,12 @@ import {
   TransitionAttributes,
 } from "./schema.ts";
 import {
+  transitionDirectionName,
+  transitionEffectIdentifier,
+  transitionEffectName,
+  type TransitionParameters,
+} from "./transitions.ts";
+import {
   BuildFields,
   BuildModel,
   buildsOfSlide,
@@ -140,10 +146,23 @@ export interface SlideTransition {
   duration: number | undefined;
   /** Auto-advance delay in seconds. */
   delay: number | undefined;
-  /** Opaque numeric direction code (effect-specific). */
+  /**
+   * Direction code: absent (or 0) is the effect's default; 11 to 14 the
+   * orthogonal directions, 21 to 24 the diagonals ({@link TransitionDirection}).
+   */
   direction: number | undefined;
   /** Start automatically rather than on click. */
   automatic: boolean | undefined;
+  /**
+   * The inspector's name for {@link effect}, when the identifier is in the
+   * dictionary table ({@link TRANSITION_EFFECTS}); undefined for a string
+   * the table does not know.
+   */
+  effectName: string | undefined;
+  /** {@link direction} as words. */
+  directionName: string;
+  /** The effect's own parameter block, fields 9 to 20; only what the file carries. */
+  parameters: TransitionParameters;
 }
 
 export class KeynoteSlide {
@@ -613,14 +632,43 @@ export class KeynoteSlide {
     const animation = this.animationAttributes();
     if (!animation) return undefined;
     const effect = animation.getString(AnimationAttributes.EFFECT) ?? NO_TRANSITION_EFFECT;
+    const direction = animation.getUint(AnimationAttributes.DIRECTION);
     return {
       effect,
       enabled: effect !== NO_TRANSITION_EFFECT,
       duration: animation.getDouble(AnimationAttributes.DURATION),
       delay: animation.getDouble(AnimationAttributes.DELAY),
-      direction: animation.getUint(AnimationAttributes.DIRECTION),
+      direction,
       automatic: animation.getBool(AnimationAttributes.IS_AUTOMATIC),
+      effectName: transitionEffectName(effect),
+      directionName: transitionDirectionName(direction),
+      parameters: this.transitionParameters(),
     };
+  }
+
+  /** The `custom_*` block of the slide's transition attributes, as the file carries it. */
+  private transitionParameters(): TransitionParameters {
+    const attributes = this.object.message
+      .getMessage(Slide.TRANSITION)
+      ?.getMessage(Transition.ATTRIBUTES);
+    const out: TransitionParameters = {};
+    if (!attributes) return out;
+    const A = TransitionAttributes;
+    const f = (no: number) => attributes.getFloat(no);
+    const b = (no: number) => attributes.getBool(no);
+    const u = (no: number) => attributes.getUint(no);
+    if (attributes.has(A.CUSTOM_TWIST)) out.twist = f(A.CUSTOM_TWIST);
+    if (attributes.has(A.CUSTOM_MOSAIC_SIZE)) out.mosaicSize = u(A.CUSTOM_MOSAIC_SIZE);
+    if (attributes.has(A.CUSTOM_MOSAIC_TYPE)) out.mosaicType = u(A.CUSTOM_MOSAIC_TYPE);
+    if (attributes.has(A.CUSTOM_BOUNCE)) out.bounce = b(A.CUSTOM_BOUNCE);
+    if (attributes.has(A.CUSTOM_MAGIC_MOVE_FADE_UNMATCHED)) out.magicMoveFadeUnmatched = b(A.CUSTOM_MAGIC_MOVE_FADE_UNMATCHED);
+    if (attributes.has(A.CUSTOM_TIMING_CURVE)) out.timingCurve = u(A.CUSTOM_TIMING_CURVE);
+    if (attributes.has(A.CUSTOM_TEXT_DELIVERY_TYPE)) out.textDelivery = u(A.CUSTOM_TEXT_DELIVERY_TYPE);
+    if (attributes.has(A.CUSTOM_MOTION_BLUR)) out.motionBlur = b(A.CUSTOM_MOTION_BLUR);
+    if (attributes.has(A.CUSTOM_TRAVEL_DISTANCE)) out.travelDistance = f(A.CUSTOM_TRAVEL_DISTANCE);
+    if (attributes.has(A.CUSTOM_ANGLE)) out.angle = f(A.CUSTOM_ANGLE);
+    if (attributes.has(A.CUSTOM_BLUR_AMOUNT)) out.blurAmount = f(A.CUSTOM_BLUR_AMOUNT);
+    return out;
   }
 
   /**
@@ -628,15 +676,21 @@ export class KeynoteSlide {
    * Setting `effect: "none"` disables the transition, which is how Keynote
    * itself encodes "no transition".
    *
-   * The effect string is written verbatim, and only the app's own ids
-   * take: both measured families read back from Keynote-authored decks —
-   * `apple:ca-push` (CoreAnimation-class, with `direction`) and
-   * `com.apple.iWork.Keynote.BLTFadeThruColor` (bespoke, with its own
-   * parameter fields) — while a guessed `apple:transition/dissolve` did
-   * not survive the app. Reuse an id read from a deck that has the
-   * effect; no corpus fixture carries one to copy from.
+   * `effect` takes either the inspector's name ("dissolve", "magic move",
+   * "fade through color") or the wire identifier ("apple:dissolve"); both
+   * resolve through {@link TRANSITION_EFFECTS}, the pairing Keynote's own
+   * scripting dictionary publishes. A string in neither column is refused,
+   * because an effect the app does not know plays as nothing: a guessed
+   * `apple:transition/dissolve` did not survive the app, where
+   * `apple:ca-push` and `com.apple.iWork.Keynote.BLTFadeThruColor`, read
+   * from Keynote-authored decks, did. `direction` is one of
+   * {@link TransitionDirection}; the effect's own `custom_*` parameters are
+   * not written here, since the per-effect set is not yet pinned by a
+   * fixture (docs/BLOCKERS.md).
    */
-  setTransition(update: Partial<Omit<SlideTransition, "enabled">>): void {
+  setTransition(
+    update: Partial<Omit<SlideTransition, "enabled" | "effectName" | "directionName" | "parameters">>,
+  ): void {
     const animation = this.animationAttributes();
     if (!animation) {
       throw new RangeError(
@@ -645,7 +699,14 @@ export class KeynoteSlide {
       );
     }
     if (update.effect !== undefined) {
-      animation.setString(AnimationAttributes.EFFECT, update.effect);
+      const identifier = transitionEffectIdentifier(update.effect);
+      if (identifier === undefined) {
+        throw new RangeError(
+          `unknown transition effect ${JSON.stringify(update.effect)}; ` +
+            `use a name or identifier from TRANSITION_EFFECTS (Keynote's own dictionary)`,
+        );
+      }
+      animation.setString(AnimationAttributes.EFFECT, identifier);
     }
     if (update.duration !== undefined) {
       animation.setDouble(AnimationAttributes.DURATION, update.duration);
@@ -804,6 +865,7 @@ export class KeynoteDocument extends IWorkDocument {
     }
     for (const storage of doc.slides()[0]!.textStorages()) storage.setText("");
     doc.compact();
+    doc.reidentify();
     return doc;
   }
 
@@ -932,7 +994,9 @@ export class KeynoteDocument extends IWorkDocument {
    * @agentTool create_document
    */
   static blank(): KeynoteDocument {
-    return KeynoteDocument.load(blankDonorBytes());
+    const doc = KeynoteDocument.load(blankDonorBytes());
+    doc.reidentify();
+    return doc;
   }
 
   slides(): KeynoteSlide[] {

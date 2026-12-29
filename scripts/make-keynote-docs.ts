@@ -11,22 +11,22 @@
  * checker reads the slide and compares it with what they see, without
  * needing this script, the original deck, or the conversation that asked.
  *
- * ## What is deliberately absent
+ * ## Transitions
  *
- * A named transition effect. The corpus is unanimous that "no transition"
- * is the explicit string "none", and contains **zero** examples of any
- * other value — the effect identifier is Keynote-internal vocabulary this
- * project has never measured (research/keynote-slides.md). Writing
- * "dissolve" because it sounds right is precisely the well-formed-but-
- * wrong class. The transition rung therefore exercises the fields the
- * corpus does verify — automatic advance with a delay — and named effects
- * stay on the ledger until an effect string is measured off a real
- * document (the e2e suite harvests one when run on a Mac).
+ * The corpus is unanimous that "no transition" is the explicit string
+ * "none" and carries no other value, so the effect vocabulary comes from
+ * Keynote's own scripting dictionary (`src/keynote/transitions.ts`), where
+ * each effect name sits beside the string the file carries. K18 writes
+ * all 44 on 44 slides and K19 the measured direction codes; each slide's
+ * title says what the Animate inspector should show, so a slide that
+ * says one thing while the inspector says another, or "None", is the
+ * finding, and so is a parameter the inspector offers that the saved file
+ * then carries (the e2e suite reads those back).
  *
  * Usage: `npm run keynote:docs -- ~/Desktop/keynote-rungs`
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { KeynoteDocument } from "../src/index.ts";
+import { KeynoteDocument, TRANSITION_EFFECTS, TransitionDirection } from "../src/index.ts";
 import { Slide } from "../src/keynote/schema.ts";
 import { refId } from "../src/tsp/schema.ts";
 
@@ -239,6 +239,41 @@ export const RUNGS: {
         x: 300,
         y: 500,
       });
+    },
+  },
+  {
+    name: "K18-transitions",
+    note: "one slide per effect in Keynote's dictionary, 44 in all, each titled with the effect name the Animate inspector should show",
+    build: (doc) => {
+      while (doc.slideCount() < TRANSITION_EFFECTS.length) {
+        doc.addSlide({ copyOf: 0, after: doc.slideCount() - 1 });
+      }
+      TRANSITION_EFFECTS.forEach((effect, i) => {
+        const slide = doc.slides()[i]!;
+        slide.title = `K18 slide ${i + 1} of ${TRANSITION_EFFECTS.length}: Animate ▸ Transition should say “${effect.name}” (${effect.identifier}). “None” or another name is the finding.`;
+        slide.setTransition({ effect: effect.identifier, duration: 1 });
+      });
+    },
+  },
+  {
+    name: "K19-transition-directions",
+    note: "a Push transition on four slides, one per measured direction code; the inspector's direction popup should agree with each title",
+    build: (doc) => {
+      const directions: [number, string][] = [
+        [TransitionDirection.LEFT_TO_RIGHT, "left to right"],
+        [TransitionDirection.RIGHT_TO_LEFT, "right to left"],
+        [TransitionDirection.TOP_TO_BOTTOM, "top to bottom"],
+        [TransitionDirection.BOTTOM_TO_TOP, "bottom to top"],
+      ];
+      while (doc.slideCount() < directions.length + 1) {
+        doc.addSlide({ copyOf: 0, after: doc.slideCount() - 1 });
+      }
+      directions.forEach(([code, name], i) => {
+        const slide = doc.slides()[i]!;
+        slide.title = `K19 slide ${i + 1}: Push, direction ${name} (code ${code}). Playing, the NEXT slide should push in ${name}; the inspector's direction popup should say so.`;
+        slide.setTransition({ effect: "push", duration: 1, direction: code });
+      });
+      doc.slides()[directions.length]!.title = "K19: last slide, no transition. If every push ran the same way, the direction codes were ignored: that is the finding.";
     },
   },
   {

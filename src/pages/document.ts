@@ -324,6 +324,7 @@ export class PagesDocument extends IWorkDocument {
     }
     body.setText("");
     doc.compact();
+    doc.reidentify();
     return doc;
   }
 
@@ -419,7 +420,9 @@ export class PagesDocument extends IWorkDocument {
    * @agentTool create_document
    */
   static blank(): PagesDocument {
-    return PagesDocument.load(blankDonorBytes());
+    const doc = PagesDocument.load(blankDonorBytes());
+    doc.reidentify();
+    return doc;
   }
 
   // ------------------------------------------------------------------- body

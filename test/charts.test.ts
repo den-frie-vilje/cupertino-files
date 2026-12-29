@@ -175,11 +175,32 @@ describe("chart data", () => {
     expect(chart.removeSeries(9)).toBe(false);
   });
 
+  it("refuses data edits on a chart bound to a table, and says why", () => {
+    // The Numbers pie follows its table through a TN.ChartMediatorArchive;
+    // its grid is a cache the app recomputes on open, so a value written
+    // there would vanish. The Pages chart has no mediator: in Pages and
+    // Keynote the grid is the data.
+    const pie = firstChart(PIE).chart;
+    expect(pie.isBound).toBe(true);
+    expect(pie.mediator()?.type).toBe(12006);
+    expect(() => { pie.setValue(0, 0, n(1)); }).toThrow(/TN\.ChartMediatorArchive/);
+    expect(() => pie.addSeries("x", [n(1), n(2), n(3), n(4), n(5)])).toThrow(/edit the table/);
+    const column = firstChart(CHART).chart;
+    expect(column.isBound).toBe(false);
+    expect(column.mediator()).toBe(undefined);
+    // Reading is never refused.
+    expect(pie.rowCount).toBeGreaterThan(0);
+    expect(pie.series().length).toBe(pie.rowCount);
+  });
+
   it("shifts per-series styles down when a series is removed", () => {
     // The pie chart has real per-series style overrides, indexed by
     // position. Removing series 1 must move every later override down, or
-    // the styling lands on the wrong slice.
+    // the styling lands on the wrong slice. The fixture is bound to a
+    // table, so the test detaches the mediator first to reach the grid
+    // mechanics; unbinding for real is not an API yet.
     const { chart } = firstChart(PIE);
+    detachMediator(chart);
     const before = sparse(chart, 19);
     expect(before.length).toBeGreaterThan(2);
     const survivingIds = before.filter((e) => e.index !== 1).map((e) => e.ref);
@@ -213,6 +234,7 @@ describe("chart data", () => {
     // A chart still marked as holding Apple's default data gets its numbers
     // replaced wholesale the first time the app touches it.
     const { document, chart } = firstChart(PIE);
+    detachMediator(chart);
     expect(chart.hasDefaultData).toBe(true);
     chart.setValue(0, 0, n(42));
     expect(chart.hasDefaultData).toBe(false);
@@ -252,6 +274,14 @@ function idMap(chart: ChartModel, field: number): { id: string; index: number }[
     id: entry.getString(1) ?? "",
     index: entry.getUint(2) ?? 0,
   }));
+}
+
+/** Test-only: drop the chart's mediator reference so the grid can be edited. */
+function detachMediator(chart: ChartModel): void {
+  const archive = chart.object.message.getMessage(10000)!;
+  archive.remove(8);
+  chart.object.message.markDirty();
+  expect(chart.isBound).toBe(false);
 }
 
 function sparse(chart: ChartModel, field: number): { index: number; ref: bigint }[] {

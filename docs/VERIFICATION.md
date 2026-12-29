@@ -26,7 +26,7 @@ person to look at a rendered document, because the scripting dictionaries expose
 
 ## Settled
 
-69 claims have been checked in the app and moved off the list above. The reasoning is kept, because it is what makes the
+71 claims have been checked in the app and moved off the list above. The reasoning is kept, because it is what makes the
 result mean something; what changed is that it is no longer a request.
 
 ### ✅ Add and remove tables on a sheet
@@ -196,6 +196,14 @@ result mean something; what changed is that it is no longer a request.
 **Why it needed an app.** both are attachments whose meaning comes from the app resolving them; the suite proves the archive and the anchor round-trip, not that the app treats them as fields
 
 **Outcome.** **Confirmed, and the bookmark half found a bug.** The date field renders set to 1 January and is editable. The bookmark rung marked a 13-character phrase and Pages bookmarked one character — "the B character is a bookmark" — because the writer derived `ranged` from the *name* and wrote `ranged=false` over a 13-character run, a combination no corpus bookmark has. The corpus ties the flag to run length (true at 13 and 46 characters, false at exactly 1) with the name orthogonal, and Pages resolved our contradiction in the flag's favour. `ranged` now derives from the run, and the corrected form is confirmed: the re-emitted named bookmark with `ranged=true` spans its full 13-character phrase in Pages — a name-plus-range combination the corpus itself never shows, accepted by the app
+
+### ✅ Document identity (reidentify, blankFrom, blank)
+
+**Was claimed.** An app saving a document this library re-identified keeps the four identities and moves only the version.
+
+**Why it needed an app.** A byte copy gets re-identified by the app on open; one we re-identified should not. Whether the app treats our identity as settled is visible only in what its own save leaves alone.
+
+**Outcome.** **Opened clean in all three apps on iOS.** Pages opened a blank() document and one emptied from a template, Numbers and Keynote a blank() each, all carrying the minted identity, with no repair or damage message; the checker: "1 and 2 are good", "3 pass", "4 pass". What the apps do to the identity on their own save is the e2e test's half and has not run.
 
 ### ✅ Drawable shadows (enabled, angle, offset, blur, opacity)
 
@@ -580,6 +588,14 @@ result mean something; what changed is that it is no longer a request.
 **Why it needed an app.** The animationAttributes chain is where both auto-advance and named effects live. Auto-advance uses only corpus-verified fields (is_automatic, delay), so it is the half we can claim; a pass also proves the chain itself accepts our writes, which is the prerequisite for effects later.
 
 **Outcome.** **Confirmed in Keynote — "K08 passed".** The deck advanced by itself after ~2 seconds on the current-format base, which also proves the animationAttributes chain accepts our writes — the prerequisite for named effects, which stay blocked on measuring a real effect string (the corpus knows only "none"; the animated.key ask in docs/BLOCKERS.md settles it).
+
+### ✅ Transitions: effect names, direction codes, effect parameters
+
+**Was claimed.** Keynote names each of the 44 effects back as the table says, plays a written direction, and the saved deck carries each effect's own parameters.
+
+**Why it needed an app.** The corpus has no transition but "none". The pairing is the dictionary's, the direction codes and the parameter sets are measurements from another project's fixtures; only Keynote can confirm them against this library's bytes.
+
+**Outcome.** **Confirmed in Keynote for iOS.** K18 on the current-format base: the inspector named the effects as the slides' titles do ("5 pass"). K19: the four pushes ran in the four directions the titles name ("6 pass"), so codes 11 to 14 are honoured on this library's bytes. Still unmeasured here: the diagonal codes 21 to 24, and which custom_* parameters each effect carries after Keynote's save, which the e2e test prints.
 
 ## Recording an outcome
 
