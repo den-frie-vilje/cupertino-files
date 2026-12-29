@@ -99,7 +99,7 @@ table.cellComments();                    // the app's comments on cells, replies
 
 Worth knowing: writing into a merge-covered cell throws; formulas work
 in Pages and Keynote tables too; nothing evaluates, so pass the value to
-display as `{ value }`. 272 functions are supported by name—an
+display as `{ value }`. 363 functions are supported by name—an
 unknown one renders as `FUNCTION_<id>` and is refused for writing.
 
 ## Numbers: conditional formatting, filters, categories
