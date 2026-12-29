@@ -7,6 +7,8 @@ in commit messages and pull requests.
 
 ## Unreleased
 
+## 0.8.0 — 2026-12-29
+
 Keynote's transition vocabulary, the identity a new document carries, and
 a refusal that keeps a Numbers chart honest. The measurements behind the
 first two were made by iwork-rs against Keynote 15.3.1 and Pages. Keynote
