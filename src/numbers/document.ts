@@ -101,6 +101,7 @@ export class NumbersDocument extends IWorkDocument {
     // about the size of its template — the same is true of a new document
     // made in Numbers, which is also a template with the content deleted.
     doc.compact();
+    doc.reidentify();
     return doc;
   }
 
@@ -168,7 +169,9 @@ export class NumbersDocument extends IWorkDocument {
    * @agentTool create_document
    */
   static blank(): NumbersDocument {
-    return NumbersDocument.load(blankDonorBytes());
+    const doc = NumbersDocument.load(blankDonorBytes());
+    doc.reidentify();
+    return doc;
   }
 
   /**

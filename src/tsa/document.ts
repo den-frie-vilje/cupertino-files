@@ -29,7 +29,9 @@ import {
   typeName,
   type IWorkApp,
 } from "../tsp/registry.ts";
-import { parseBinaryPlist, xmlPlistStrings, type PlistValue } from "../base/plist.ts";
+import { encodeBinaryPlist, parseBinaryPlist, xmlPlistStrings, type PlistValue } from "../base/plist.ts";
+import { randomUuid } from "../base/uuid.ts";
+import { utf8Decode, utf8Encode } from "../base/bytes.ts";
 import {
   buildCompatibilityReport,
   eraOf,
@@ -362,6 +364,56 @@ export class IWorkDocument {
    */
   compact(): number {
     return this.store.prune(this.pruneRoots()) + this.store.collectData();
+  }
+
+  /**
+   * Give the document an identity of its own, as the apps' Save As does.
+   *
+   * `Metadata/Properties.plist` names a document four ways, and a copy
+   * is meant to keep only one of them. Measured on Pages Save As (iwork-rs,
+   * FORMAT.md §11, confirmed by resaving the result in all three apps):
+   * `documentUUID`, `shareUUID` and `privateUUID` are minted anew (the first
+   * two equal, as in every file of this corpus), `versionUUID` is new with
+   * `revision` carrying it, `stableDocumentUUID`, the lineage, is kept, and
+   * `Metadata/DocumentIdentifier` is rewritten to the new `documentUUID`.
+   * A byte copy the apps open gets the same treatment from the app itself;
+   * one re-identified here is left alone, which is what makes the
+   * identity settled rather than pending.
+   *
+   * Only keys the file already carries are written, because the key set
+   * differs by era (six keys in 2013-era files, ten now), and the
+   * generation before `::` in `revision` is kept, since Save As was
+   * measured on generation 0 only. `blankFrom` calls this, so documents
+   * stamped from one template stop sharing the template's identity.
+   * Whether a shared identity does harm outside iCloud is not measured;
+   * the app's own behaviour on a copy is the evidence that it matters.
+   */
+  reidentify(): void {
+    const others = this.container.otherFiles();
+    const name = [...others.keys()].find((k) => k.endsWith("Metadata/Properties.plist"));
+    if (name === undefined) return;
+    const props = parseBinaryPlist(others.get(name)!);
+    if (props === null || typeof props !== "object" || Array.isArray(props) || props instanceof Uint8Array || props instanceof Date) {
+      return;
+    }
+    const document = randomUuid().toUpperCase();
+    const version = randomUuid().toUpperCase();
+    const next: { [key: string]: PlistValue } = { ...props };
+    if ("documentUUID" in next) next["documentUUID"] = document;
+    if ("shareUUID" in next) next["shareUUID"] = document;
+    if ("privateUUID" in next) next["privateUUID"] = randomUuid().toUpperCase();
+    if ("versionUUID" in next) next["versionUUID"] = version;
+    if (typeof next["revision"] === "string") {
+      const generation = next["revision"].split("::")[0] ?? "0";
+      next["revision"] = `${generation}::${version}`;
+    }
+    this.store.pendingFiles.set(name, encodeBinaryPlist(next));
+    const identifier = [...others.keys()].find((k) => k.endsWith("Metadata/DocumentIdentifier"));
+    if (identifier !== undefined) {
+      const old = utf8Decode(others.get(identifier)!);
+      // Keep whatever trailing newline the file had.
+      this.store.pendingFiles.set(identifier, utf8Encode(old.replace(/[0-9A-Fa-f-]{36}/, document)));
+    }
   }
 
   /**
