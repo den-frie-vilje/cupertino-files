@@ -151,9 +151,28 @@ that rebuild the structures from them.
 - **iWork '09 XML is detected and rejected**, never mis-parsed.
 - **Editing a document an app has open, and live iCloud collaboration,
   are out of scope** (FORMAT.md §13).
-- **Transition effect strings are opaque.** Exposed raw, never invented;
-  the vocabulary arrives with a deck whose slides carry named transitions
-  — the seed build deck measures builds, not transitions.
+- **Transition effects are the dictionary's; their parameters are not yet
+  pinned here.** The 44 names and wire identifiers come from Keynote's
+  scripting dictionary (`src/keynote/transition-effects.generated.ts`,
+  `npm run harvest:transitions`), the direction codes from decks Keynote
+  saved after importing PowerPoint transitions, and the `custom_*` block
+  (fields 9 to 20) is read as the file carries it. All three were measured
+  by iwork-rs against Keynote 15.3.1 and none has been re-measured on this
+  library's bytes: `K18` and `K19` in the Keynote ladder and the 44-effect
+  e2e test are the rungs, and `setTransition` writes no `custom_*`
+  parameter until the per-effect set is pinned by a fixture.
+- **A Numbers chart bound to a table is read, not edited.** `isBound` and
+  `mediator()` find the `TN.ChartMediatorArchive`, and every grid edit on
+  such a chart is refused because the grid is a cache the app recomputes
+  on open. Authoring a binding needs the kind-2 owner (its uid the
+  mediator's entity id with the bytes reversed), one formula per series
+  and label wrapped in function 175, and the tracker registrations; the
+  acceptance test is the one iwork-rs ran: Numbers changes a table cell,
+  saves, and the chart's cached grid comes back recomputed.
+- **Document identity is minted the way Save As mints it, on measurements
+  from another project.** `reidentify()` follows the table iwork-rs read
+  from Pages and confirmed in all three apps; the resave e2e test is this
+  library's own check, and had not run at the time of writing.
 - **Eleven corpus components came from a stronger Snappy encoder.**
   They decode as perfectly ordinary Snappy in standard 64 KiB chunks —
   the codec is not in question — but their matches are found better than
@@ -178,6 +197,7 @@ Every protocol run gets a row; failed and partial attempts stay.
 
 | Date | Question | App version | Result | Artifact |
 |---|---|---|---|---|
+| 2026-12-29 | what can iwork-rs (zebra-pig/iwork-rs, the Rust peer with the same scope) fill? | n/a — its FORMAT.md, source and probe scripts read against this corpus; nothing opened in an app | **four measurements adopted, two methods noted**: the 44-row transition table (its source is Keynote's dictionary, `cocoa string-value` beside each `transition effects` enumerator), the direction codes 11 to 14 and 21 to 24 (read from decks Keynote saved after importing `.pptx` transitions), the `custom_*` block per effect (fields 9 to 20, field 14 a hole), and the Save As identity table (documentUUID, shareUUID, privateUUID, versionUUID new; stableDocumentUUID kept; DocumentIdentifier rewritten). Checked here: our 80 fixtures agree that shareUUID equals documentUUID and DocumentIdentifier equals both (80 of 80); their "ten keys, generation 0 everywhere" is their corpus talking (key sets vary across five eras here, `tika-testKeynote2018.key` carries generation 463), so the writer keeps the keys and the generation a file has. The mediator shape (`{2: 0xFFFFFFFF, 3: series count}`, entity UUID string, one reference per series wrapped in function 175) matches `tika-testNumbers2013.numbers` field for field; its owner rule cannot be checked on a 2013 file. Not adopted: its ellipse path (the textbook 0.5522848 constant, not an app measurement; our 71 four-curve corpus paths are all rotated masks, so an axis-aligned app ellipse is still unmeasured), its function table (numbers-parser's map against our 363 from the binary). Methods worth having: the unified-log assertion probe (`TSUAssertCat` lines while a document opens, now `assertionsDuring` in the e2e harness) and the 901 bundled templates as a census corpus on the checker's Mac. | `src/keynote/transitions.ts`, `src/tsa/document.ts` (`reidentify`), `src/tsch/charts.ts` (`isBound`), `test/identity.test.ts`, `test/e2e/assertions.e2e.test.ts` |
 | 2026-11-21 | does Numbers draw every row of the summary once the library registers it? | Numbers for iOS, the checker opening `24-category-summary-registered.numbers` on the phone; the checker: "24 worked on open", "Did it from my phone" | **settled, pass**: all three group rows showed their sum (Animal 13, Fruit 19, Transport 42) on open, so the calc-engine registration was all the first staging lacked. The file came back unchanged (same bytes as the seed), so nothing is banked; the twin's registration remains the measured shape. Unmeasured still: the category's own records on the formula owner, which the app adds for any grouping and the groups draw without; summaries over more than 32 aggregator coordinates (a second tile); summaries on nested categories. | `scripts/coverage-matrix.ts` (settled) |
 | 2026-11-21 | does Numbers draw the summary the library wrote? | Numbers 16.0 (macOS, Danish UI), the checker's own save of `23-category-summary.numbers`, returned as `olekristensen-v26.0-mac-category-summary.numbers`; the checker on the sheet: "Can’t comment on summary cells: The fruit kind showed summary alright, but animal and transport did not show anything on opening" | **one row of three drew, and the app's save says why**: every structure the library wrote came back byte for byte; what the app added was calc-engine state. The twin and the summaries seed carry, on the table's formula owner (kind 8, the owner the grouping is named after), a cell record per aggregator coordinate (a group's with edges to its rows of the summarised column on the table's cell owner, the root's with edges to the groups' coordinates) and the grouping's formula at column 3 reading every root; and on the summary's owner (kind 9) a record per summary cell with one edge to its group's coordinate, the same records in a tiled copy, and a uuid-references entry over the cells' coordinates. The library wrote none of it, and on open the app registered exactly one summary cell, Fruit's, and drew that one. `addCategorySummary` now writes the registration, byte for byte as the twin's at every coordinate it shares, and the summary is staged again (drawn in full: the next row). The app also fitted the wrapped row's height and rewrote the host's data store without changing a cell. | `src/tst/tables.ts`, `src/tsce/owners.ts`, test/categories.test.ts |
 | 2026-11-21 | does Keynote play the Move action? | Keynote 15.4 (macOS, Danish UI), the checker's own save of `22-move-action.key`, returned as `olekristensen-v26.0-mac-move-action.key`; the checker on the slide: "Slided, great!" | **settled, pass**: the title slid on the click. The app kept the build and its attributes and added two fields to the motion path source, `horizontalFlip` and `verticalFlip` stated false, which the app-authored Move in the build-order deck carries too and the writer now writes. | `src/keynote/builds.ts`, test/keynote.test.ts |

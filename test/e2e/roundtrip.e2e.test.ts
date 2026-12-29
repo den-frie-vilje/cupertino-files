@@ -25,8 +25,16 @@
  * document anywhere is known to contain.
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { parseBinaryPlist, type PlistValue } from "../../src/base/plist.ts";
+import { IWorkContainer } from "../../src/tsp/package.ts";
 import { describe, expect, it } from "../harness.ts";
-import { KeynoteDocument, NumbersDocument, PagesDocument, cellValueToString } from "../../src/index.ts";
+import {
+  KeynoteDocument,
+  NumbersDocument,
+  PagesDocument,
+  TRANSITION_EFFECTS,
+  cellValueToString,
+} from "../../src/index.ts";
 import {
   busySkipReason,
   E2ESession,
@@ -130,6 +138,42 @@ describe("e2e: Pages", () => {
   );
 });
 
+describe("e2e: document identity", () => {
+  it(
+    "Pages keeps the identity blankFrom minted and moves only the version on its own save",
+    { skip: skip.Pages ?? false },
+    () => {
+      // Save As mints documentUUID, shareUUID and privateUUID and keeps
+      // stableDocumentUUID; a plain save moves versionUUID and revision
+      // only. A byte copy gets re-identified by the app itself; a document
+      // this library re-identified should be left alone, which is the
+      // difference between a settled identity and a pending one.
+      session!.remember("Pages");
+      const path = session!.path("identity.pages");
+      const template = readFileSync(new URL(`../../fixtures/${PAGES_FIXTURE}`, import.meta.url));
+      const doc = PagesDocument.blankFrom(new Uint8Array(template));
+      doc.body.setText("Identity probe.");
+      writeFileSync(path, doc.save());
+      const props = (bytes: Uint8Array): Record<string, string> => {
+        const plist = parseBinaryPlist(
+          IWorkContainer.fromBytes(bytes).otherFiles().get("Metadata/Properties.plist")!,
+        ) as { [key: string]: PlistValue };
+        return Object.fromEntries(Object.entries(plist).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+      };
+      const before = props(new Uint8Array(readFileSync(path)));
+
+      withDocument("Pages", path, "body text of theDoc", { save: true });
+
+      const after = props(new Uint8Array(readFileSync(path)));
+      for (const key of ["documentUUID", "shareUUID", "privateUUID", "stableDocumentUUID"]) {
+        expect(`${key}=${after[key] ?? ""}`).toBe(`${key}=${before[key] ?? ""}`);
+      }
+      expect(after["versionUUID"] === before["versionUUID"]).toBe(false);
+      expect((after["revision"] ?? "").endsWith(after["versionUUID"] ?? "?")).toBe(true);
+    },
+  );
+});
+
 describe("e2e: Keynote", () => {
   it(
     "reads a transition that Keynote itself applied",
@@ -161,6 +205,63 @@ describe("e2e: Keynote", () => {
       expect(transition.automatic).toBe(true);
       // Other slides are untouched.
       expect(doc.slides()[1]?.transition()?.enabled ?? false).toBe(false);
+    },
+  );
+
+  it(
+    "writes every effect in the dictionary's table and Keynote names each one back",
+    { skip: skip.Keynote ?? false },
+    () => {
+      // The table pairs the inspector's name with the wire identifier the
+      // way Keynote's own dictionary does. Here the pairing is tested from
+      // both ends on one deck: the library writes each identifier on its
+      // own slide, Keynote reports the effect it sees by name, and the two
+      // must agree row for row. While the deck is open the custom block
+      // each effect carries after Keynote's own save is read back, which
+      // is the measurement docs/BLOCKERS.md asks for.
+      session!.remember("Keynote");
+      const path = session!.path("all-effects.key");
+      session!.stageFixture(KEYNOTE_FIXTURE, "all-effects.key");
+      const doc = KeynoteDocument.load(readFileSync(path));
+      while (doc.slideCount() < TRANSITION_EFFECTS.length) {
+        doc.addSlide({ copyOf: 0, after: doc.slideCount() - 1 });
+      }
+      TRANSITION_EFFECTS.forEach((effect, i) => {
+        const slide = doc.slides()[i]!;
+        slide.title = `${i + 1}: ${effect.name}`;
+        slide.setTransition({ effect: effect.identifier, duration: 1 });
+      });
+      writeFileSync(path, doc.save());
+
+      // Keynote reports the enumerator's name; `as string` gives the
+      // dictionary spelling ("fade through color").
+      const reported = osascript(
+        `tell application "Keynote"\n` +
+          `  set theDoc to open ${posix(path)}\n` +
+          `  set names to {}\n` +
+          `  repeat with s in slides of theDoc\n` +
+          `    set tp to transition properties of s\n` +
+          `    set end of names to (transition effect of tp) as string\n` +
+          `  end repeat\n` +
+          `  save theDoc\n` +
+          `  close theDoc saving no\n` +
+          `  set AppleScript's text item delimiters to "|"\n` +
+          `  return names as string\n` +
+          `end tell`,
+      ).split("|");
+      expect(reported.length).toBe(TRANSITION_EFFECTS.length);
+      TRANSITION_EFFECTS.forEach((effect, i) => {
+        expect(`${i + 1} ${reported[i]}`).toBe(`${i + 1} ${effect.name}`);
+      });
+
+      // After Keynote's save, each slide carries the parameters its effect
+      // has. Print them so a run leaves the measurement in the log.
+      const saved = KeynoteDocument.load(readFileSync(path));
+      for (const slide of saved.slides()) {
+        const t = slide.transition()!;
+        console.log(`${t.effect}: ${JSON.stringify(t.parameters)}`);
+        expect(t.effectName).toBe(TRANSITION_EFFECTS[slide.index]!.name);
+      }
     },
   );
 

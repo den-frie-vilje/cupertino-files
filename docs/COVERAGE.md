@@ -33,6 +33,7 @@ Legend: ✅ read + write · 🔍 read only · ⚠️ experimental · ○ roadmap
 | Edit cycle: open → edit → save → reopen<br><sub>every modern document in the corpus is edited and re-read by test/edit-cycle.test.ts, which also compares a census — objects, components, text, tables, cells, formulas, merges, charts, styles, unknown archive types — before and after, so an edit that lands while dropping something else fails</sub> | all | ✅ read + write | 80 | iwork13→future |
 | New document from a template (blankFrom)<br><sub>empties a real document rather than synthesising one: every identity, style and master stays as an Apple app wrote it. There is no from-nothing constructor — that graph could be written but not checked, and unverifiable inventions are the one thing this project refuses to ship</sub> | all | ✅ read + write | 80 | iwork13→future |
 | New document from nothing (blank)<br><sub>blank() instantiates a donor embedded in the package — a corpus fixture emptied by blankFrom at build time (scripts/make-blanks.ts records which and why), previews stripped, Pages re-papered to A4 with byte-measured values, Numbers already iso-a4, Keynote 1920×1080, all dressed in the house typography (Palatino body, Helvetica Neue display, terracotta accent) through the public style API. The apps do the same: a new document is a bundled template, instantiated. blanks:check pins the embedded bytes to data/blanks/ and asserts the house contract</sub> | all | ✅ read + write | 80 | iwork13→future |
+| Document identity (reidentify, blankFrom, blank)<br><sub>Metadata/Properties.plist names a document four ways and a copy keeps one. reidentify() does what the apps' Save As does, measured by iwork-rs on Pages and confirmed by resaving in all three apps: new documentUUID (shareUUID equal, as in every fixture), new privateUUID and versionUUID with revision carrying it, stableDocumentUUID kept, DocumentIdentifier rewritten; only keys the file has are written, since the key set varies by era across the 80 fixtures, and the revision generation is kept (a 2018 deck carries 463). blankFrom and blank() call it, so documents stamped from one template no longer share its identity</sub> | all | ✅ read + write | 80 | iwork13→future |
 | Export to Markdown, CSV and plain text<br><sub>toMarkdown arranges text, tables and charts in each kind's structure (body with headings and lists; a section per sheet; a section per slide with quoted notes); toCsv renders one table per RFC 4180. An offline rendering, so nothing here waits on an app</sub> | all | ✅ read + write | 80 | iwork13→future |
 | Construction from Markdown and CSV<br><sub>fromMarkdown builds on blank(): Pages through appendParagraph with the template's Title, Heading and Body styles and Bullet/Numbered lists; Keynote through addSlide({ master: "Title &amp; Bullets" }), title, body and notes; Numbers through the blank table, addTable and setCell with rows and columns fitted. Every step is a writer with its own row; the Keynote path rides on the layout writer's open question</sub> | all | ✅ read + write | 80 | iwork13→future |
 | Compaction (drop unreachable archives)<br><sub>correct but currently collects little: removing a sheet leaves calc-engine references to its tables, so they stay reachable. Also drops the Data/ files no object names, in its data-reference list or in a schema-typed field, so a removed picture's bytes leave the package. A no-op on every untouched fixture, which is the property that matters</sub> | all | ✅ read + write | 80 | iwork13→future |
@@ -123,6 +124,7 @@ Legend: ✅ read + write · 🔍 read only · ⚠️ experimental · ○ roadmap
 | Pop-up menu creation (TST.PopUpMenuModel)<br><sub>The one widget built from the schema rather than measured. A menu is the only control needing a second archive — the model holding its choices — and no document available here contains one, so its shape comes from the vendored proto2 definition: repeated TSCE.CellValueArchive, each item carrying the TSK.FormatStructArchive its schema marks required. Cells sharing choices share one model. Reading, round-tripping and the cell's own format are all checked offline; none of that is the app's opinion</sub> | Numbers | ✅ read + write | n/a | — |
 | Formula writing (authoring an AST)<br><sub>setFormula parses infix text and compiles it: operators, parentheses, relative and anchored references, ranges, cross-table references (`Other::A1`, resolved to the target's owner UUID), nested calls, omitted arguments, and any of the 363 named functions. Whole-column spans (`SUM(D)`) write too. Every parseable corpus formula rebuilds byte-identical to Apple's AST (1242 of 1242), and replacing a formula with its own text saves the whole document byte-identical to the original. Nothing evaluates — pass the cached result as `value`. Arrays and #REF! are refused</sub> | all | ✅ read + write | n/a | — |
 | Charts (type, categories, series, values) | all | 🔍 read only | 2 | iwork16→iwork16 |
+| Charts bound to a table (TN.ChartMediatorArchive)<br><sub>a Numbers chart carries its data twice: the grid it draws and a mediator holding one calc-engine formula per series and label, each a reference wrapped in the unnamed function 175, pointing into a table; the grid is a cache Numbers recomputes on open. isBound and mediator() read it, and every grid edit on a bound chart is refused with the reason, since a value written there vanishes at the next recalculation. Authoring a mediator (owner_kind 2, entity id and owner uid the same bytes reversed, iwork-rs FORMAT.md §10) is the open half</sub> | Numbers | 🔍 read only | 1 | iwork16→iwork16 |
 | Add and remove tables on a sheet<br><sub>copies an existing table and renames it — Numbers addresses tables by name, so a duplicate makes cross-table formulas ambiguous. The copy's calc-engine identity is re-minted too (the whole derived owner family off one fresh base UUID): a byte-copied identity is one table with two names, and the engine resolves either name to whichever registered first — measured when a formula naming a clone read the donor's cells instead</sub> | Numbers | ✅ read + write | 31 | iwork16→future |
 | Chart data editing (values, names, series, categories)<br><sub>the grid's id map and the sparse per-series style arrays are kept in step; appearance has its own rows below</sub> | all | ✅ read + write | 2 | iwork16→iwork16 |
 | Chart appearance: type and series colours<br><sub>chart type reads and writes against the full TSCHArchives.Common enum (a test parses the proto, so the next value Apple adds fails the suite rather than a document). Series colour copies on write: style archives are shared — one is referenced by ten charts in a borrowed document — so setSeriesFill clones a shared archive, repoints this chart's slot and retargets the reference declaration, instead of recolouring every chart at once</sub> | all | ✅ read + write | 1 | iwork16→iwork16 |
@@ -154,6 +156,7 @@ Legend: ✅ read + write · 🔍 read only · ⚠️ experimental · ○ roadmap
 | Slide copies in a Keynote-saved deck (per-slide components)<br><sub>a copied slide gets a component of its own, modeled on its donor's</sub> | Keynote | ✅ read + write | 13 | iwork16→current |
 | Speaker notes | Keynote | ✅ read + write | 3 | iwork16→current |
 | Transitions<br><sub>named effects were blocked on evidence — every corpus slide says effect "none" — until the e2e suite began manufacturing it: Keynote applies a real dissolve and the library reads it back, and Keynote reads back a duration and effect the library wrote (both confirmed 2026-08-03, 17 of 17); written effects copy a string measured from the app that run, never a guess</sub> | Keynote | ✅ read + write | **0** | — |
+| Transitions: effect names, direction codes, effect parameters<br><sub>the 44 effect names paired with their wire identifiers come from Keynote's scripting dictionary (`transition effects`, each enumerator's cocoa string-value), harvested by iwork-rs from 15.3.1 and regenerable with `npm run harvest:transitions`; setTransition takes a name or an identifier and refuses a stranger. The direction codes (11 to 14, 21 to 24) were read from decks Keynote saved after importing PowerPoint transitions, and the custom_* block fields 9 to 20 are read as the file carries them; which effect writes which parameter is measured by iwork-rs and not yet pinned by a fixture here</sub> | Keynote | ✅ read + write | **0** | — |
 | Presentation settings (mode, loop, autoplay delays, slide size)<br><sub>defaults come from the schema, not from zero — every corpus deck omits several and relies on them</sub> | Keynote | ✅ read + write | 19 | iwork16→current |
 | Slide placeholders (title, body, slide number) — read and fill<br><sub>fills a placeholder the slide already carries; creating one needs the theme's geometry for that role</sub> | Keynote | ✅ read + write | 19 | iwork16→current |
 | Skipped slides<br><sub>NO FIXTURE: no corpus deck skips a slide; the flag is read off SlideNodeArchive.isSkipped and written as a bool on the node</sub> | Keynote | ✅ read + write | **0** | — |
@@ -172,12 +175,13 @@ Legend: ✅ read + write · 🔍 read only · ⚠️ experimental · ○ roadmap
 
 ## Claims that need a Mac
 
-69 capabilities make a claim the offline suite structurally cannot settle — whether **Apple's own apps** accept what we wrote, as opposed to whether we read Apple's files
+71 capabilities make a claim the offline suite structurally cannot settle — whether **Apple's own apps** accept what we wrote, as opposed to whether we read Apple's files
 correctly. They are listed with their reasoning and repro steps in
 [`docs/VERIFICATION.md`](VERIFICATION.md):
 
 - 🔴 high — Container → **Edit cycle: open → edit → save → reopen** *(covered by `npm run test:e2e`)*
 - 🟠 medium — Container → **New document from nothing (blank)** *(covered by `npm run test:e2e`)*
+- 🟡 low — Container → **Document identity (reidentify, blankFrom, blank)** *(covered by `npm run test:e2e`)*
 - 🟠 medium — Text & styles → **Paragraph & character styles (by name, plus creation and editing)**
 - 🟡 low — Text & styles → **Character properties (font, colour, highlight, underline, strike, caps, shadow…)**
 - 🟡 low — Text & styles → **Paragraph background & borders (rule stroke + positions)**
@@ -238,6 +242,7 @@ correctly. They are listed with their reasoning and repro steps in
 - 🔴 high — Keynote → **Slide copies in a Keynote-saved deck (per-slide components)** *(covered by `npm run test:e2e`)*
 - 🟠 medium — Keynote → **Speaker notes**
 - 🟠 medium — Keynote → **Transitions**
+- 🟠 medium — Keynote → **Transitions: effect names, direction codes, effect parameters** *(covered by `npm run test:e2e`)*
 - 🟠 medium — Keynote → **Presentation settings (mode, loop, autoplay delays, slide size)**
 - 🟠 medium — Keynote → **Slide placeholders (title, body, slide number) — read and fill**
 - 🟠 medium — Keynote → **Skipped slides**
@@ -253,6 +258,7 @@ correctly. They are listed with their reasoning and repro steps in
 - Container → **Wrapper-directory layout**
 - Container → **Mixed-codec packages (LZFSE component beside Snappy)**
 - Keynote → **Transitions**
+- Keynote → **Transitions: effect names, direction codes, effect parameters**
 - Keynote → **Skipped slides**
 
 **Thinly validated** (1–2 fixtures — no cross-check if an encoding varies):
@@ -265,6 +271,7 @@ correctly. They are listed with their reasoning and repro steps in
 - Drawables & media → **Image filters / adjustments** (2)
 - Pages → **Page-layout (body-less) documents** (2)
 - Numbers & tables → **Charts (type, categories, series, values)** (2)
+- Numbers & tables → **Charts bound to a table (TN.ChartMediatorArchive)** (1)
 - Numbers & tables → **Chart data editing (values, names, series, categories)** (2)
 - Numbers & tables → **Chart appearance: type and series colours** (1)
 - Numbers & tables → **Chart appearance: axes, legend, gridlines** (2)

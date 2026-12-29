@@ -16,13 +16,43 @@ actually been run and against which app version.
 
 ## How much is already automated
 
-Of 0 claims, **0** are covered by `npm run test:e2e`, which drives the real apps through AppleScript on a Mac. The rest need a
+Of 2 claims, **2** are covered by `npm run test:e2e`, which drives the real apps through AppleScript on a Mac. The rest need a
 person to look at a rendered document, because the scripting dictionaries expose no way to ask.
 
 ## The list
 
 | # | Risk | Capability | Claim | Automated? |
 |---:|---|---|---|---|
+| 1 | 🟠 medium | Keynote → Transitions: effect names, direction codes, effect parameters | Keynote names each of the 44 effects back as the table says, plays a written direction, and the saved deck carries each effect's own parameters. | `test:e2e` |
+| 2 | 🟡 low | Container → Document identity (reidentify, blankFrom, blank) | An app saving a document this library re-identified keeps the four identities and moves only the version. | `test:e2e` |
+
+### 1. Transitions: effect names, direction codes, effect parameters
+
+**Risk if wrong:** 🟠 medium  
+**Group:** Keynote  
+**Status in the matrix:** ✅ read + write
+
+**Claim.** Keynote names each of the 44 effects back as the table says, plays a written direction, and the saved deck carries each effect's own parameters.
+
+**Why the suite cannot settle it.** The corpus has no transition but "none". The pairing is the dictionary's, the direction codes and the parameter sets are measurements from another project's fixtures; only Keynote can confirm them against this library's bytes.
+
+**How to settle it.** `npm run keynote:docs -- &lt;dir&gt;`, open K18: every slide's title names the effect Animate ▸ Transition should show; a mismatch or None is the finding. Open K19 and play it: the four pushes should run in the four directions the titles name; all the same way means the codes were ignored. `npm run test:e2e` runs the 44 by script, prints each saved effect's parameters, and `npm run harvest:transitions -- --check` compares the table with the installed Keynote's dictionary.
+
+> Already exercised by `npm run test:e2e` on a Mac with the app installed.
+
+### 2. Document identity (reidentify, blankFrom, blank)
+
+**Risk if wrong:** 🟡 low  
+**Group:** Container  
+**Status in the matrix:** ✅ read + write
+
+**Claim.** An app saving a document this library re-identified keeps the four identities and moves only the version.
+
+**Why the suite cannot settle it.** A byte copy gets re-identified by the app on open; one we re-identified should not. Whether the app treats our identity as settled is visible only in what its own save leaves alone.
+
+**How to settle it.** `npm run test:e2e` (the "document identity" test): Pages saves a blankFrom document, and documentUUID, shareUUID, privateUUID and stableDocumentUUID must be unchanged while versionUUID and revision move. Alternatively `plutil -p Metadata/Properties.plist` before and after a save in the app.
+
+> Already exercised by `npm run test:e2e` on a Mac with the app installed.
 
 ## Settled
 

@@ -388,3 +388,77 @@ export function countPixels(
   }
   return count;
 }
+
+/**
+ * One line the app wrote to itself while opening a document: the broken
+ * invariant it repaired without telling the user.
+ */
+export interface AppAssertion {
+  /** The repair, with object identifiers folded to `#` so equal faults group. */
+  message: string;
+  /** How many log lines folded into this one. */
+  count: number;
+}
+
+/**
+ * What the app complained about, to itself, while `action` ran.
+ *
+ * The apps open a great deal that is wrong and repair it silently; every
+ * repaired invariant is a line in the unified log, category
+ * `TSUAssertCat`, naming the class, the source file and what was nil,
+ * missing or out of bounds. A document the app wrote itself opens with
+ * none, so a non-empty list on a document this library wrote is a
+ * finding the dictionaries cannot report: the file opened, and the app
+ * had to mend it first. The method is iwork-rs's (`scripts/assertions.sh`),
+ * where it read Keynote 15.4's "couldn't read the file" as 77 lines of
+ * "is not strongly referenced from message" before the first nil.
+ *
+ * Reads `/usr/bin/log show` for the interval the action took, filtered to
+ * the app's process; `log` is a zsh builtin that prints nothing, hence the
+ * absolute path. Returns the lines grouped and counted, most frequent
+ * first. An empty array means the app opened the document clean.
+ */
+export function assertionsDuring<T>(app: IWorkApp, action: () => T): { result: T; assertions: AppAssertion[] } {
+  const start = new Date();
+  const result = action();
+  // The log is written asynchronously; give it a moment to settle.
+  const settle = Date.now() + 1500;
+  while (Date.now() < settle) {
+    /* spin */
+  }
+  const started = start.toISOString().replace("T", " ").replace(/\.\d+Z$/, "");
+  let raw: string;
+  try {
+    raw = execFileSync(
+      "/usr/bin/log",
+      [
+        "show",
+        "--style",
+        "compact",
+        "--start",
+        started,
+        "--predicate",
+        `process == "${app}" AND category == "TSUAssertCat"`,
+      ],
+      { encoding: "utf8", timeout: 120_000, env: { ...process.env, TZ: "UTC" } },
+    );
+  } catch (error) {
+    throw new AppleScriptError(`log show failed: ${(error as Error).message}`);
+  }
+  const counts = new Map<string, number>();
+  for (const line of raw.split("\n")) {
+    if (!line.includes("TSUAssertCat")) continue;
+    // Drop the timestamp, thread and process columns; keep the message.
+    const message = line
+      .replace(/^.*TSUAssertCat\]\s*/, "")
+      .replace(/\b\d{3,}\b/g, "#")
+      .replace(/0x[0-9a-f]+/gi, "0x#")
+      .trim();
+    if (!message) continue;
+    counts.set(message, (counts.get(message) ?? 0) + 1);
+  }
+  const assertions = [...counts.entries()]
+    .map(([message, count]) => ({ message, count }))
+    .sort((a, b) => b.count - a.count);
+  return { result, assertions };
+}
