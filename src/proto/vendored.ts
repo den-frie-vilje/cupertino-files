@@ -55,6 +55,7 @@ export const VENDORED_SOURCES: readonly { path: string; sha1: string }[] = [
 
 /** Names the code uses that appear in no vendored dump. */
 export const ABSENT_ARCHIVES: readonly string[] = [
+  "KN.AnimationAttributesArchive.direction",
   "TSK.FormatStructArchive.format_type",
   "TST.CellSpecArchive.interaction_type",
 ];

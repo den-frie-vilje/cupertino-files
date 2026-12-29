@@ -23,6 +23,14 @@ export type {
   PresentationSettings,
 } from "./keynote/document.ts";
 export * as keynoteSchema from "./keynote/schema.ts";
+export {
+  TRANSITION_EFFECTS,
+  TransitionDirection,
+  transitionDirectionName,
+  transitionEffectIdentifier,
+  transitionEffectName,
+} from "./keynote/transitions.ts";
+export type { TransitionEffect, TransitionParameters } from "./keynote/transitions.ts";
 export { IWorkDocument, FormatInfo, detectApp } from "./tsa/document.ts";
 export type { DocumentStats } from "./tsa/document.ts";
 
